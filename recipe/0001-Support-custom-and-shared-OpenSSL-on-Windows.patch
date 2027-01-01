@@ -1,0 +1,72 @@
+From a3c1d6e78123cab020aa00ef14d7d778ad05338b Mon Sep 17 00:00:00 2001
+From: Mark Harfouche <mark.harfouche@gmail.com>
+Date: Fri, 1 Jan 2027 12:22:40 -0500
+Subject: [PATCH] Support custom and shared OpenSSL on Windows
+
+OPENSSL_DIR overrides the hardcoded install locations and
+SCRYPT_WINDOWS_LINK_SHARED_OPENSSL links libcrypto instead of
+libcrypto_static. Defaults are unchanged.
+
+See https://github.com/holgern/py-scrypt/issues/21
+---
+ README.rst |  3 +++
+ setup.py   | 21 +++++++++++++++++----
+ 2 files changed, 20 insertions(+), 4 deletions(-)
+
+diff --git a/README.rst b/README.rst
+index f031cdd..75c6d90 100644
+--- a/README.rst
++++ b/README.rst
+@@ -84,6 +84,9 @@ It is also possible to use the Chocolatey package manager to install OpenSSL:
+ choco install openssl
+ ```
+ 
++To use OpenSSL from another location, set `OPENSSL_DIR` to the directory that contains its `include` and `lib` directories.
++Set `SCRYPT_WINDOWS_LINK_SHARED_OPENSSL` to link the shared `libcrypto` instead of `libcrypto_static`.
++
+ You can install py-scrypt from this repository if you want the latest
+ but possibly non-compiling version::
+ 
+diff --git a/setup.py b/setup.py
+index 7c013fe..d1b590a 100644
+--- a/setup.py
++++ b/setup.py
+@@ -58,7 +58,15 @@ elif sys.platform.startswith("win32"):
+         "scrypt-windows-stubs/syslog.c",
+     ]
+     CFLAGS.append("-DPOSIXFAIL_ABSTRACT_DECLARATOR")
+-    if struct.calcsize("P") == 8:
++    openssl_dir = os.environ.get("OPENSSL_DIR", None)
++    if openssl_dir is not None:
++        library_dirs = [os.path.join(openssl_dir, "lib")]
++        includes = [
++            os.path.join(openssl_dir, "include"),
++            "scrypt-windows-stubs/include",
++            "scrypt-windows-stubs/include/sys",
++        ]
++    elif struct.calcsize("P") == 8:
+         if (
+             os.path.isdir(r"c:\OpenSSL-v111-Win64")
+             and sys.version_info[0] >= 3
+@@ -95,10 +103,15 @@ elif sys.platform.startswith("win32"):
+     windows_link_legacy_openssl = os.environ.get(
+         "SCRYPT_WINDOWS_LINK_LEGACY_OPENSSL", None
+     )
+-    if windows_link_legacy_openssl is None:
+-        libraries = ["libcrypto_static"]
+-    else:
++    windows_link_shared_openssl = os.environ.get(
++        "SCRYPT_WINDOWS_LINK_SHARED_OPENSSL", None
++    )
++    if windows_link_legacy_openssl is not None:
+         libraries = ["libeay32"]
++    elif windows_link_shared_openssl is not None:
++        libraries = ["libcrypto"]
++    else:
++        libraries = ["libcrypto_static"]
+     libraries += ["advapi32", "gdi32", "user32", "ws2_32"]
+ 
+ elif sys.platform.startswith("darwin") and platform.mac_ver()[0] < "10.6":
+-- 
+2.56.1
+
