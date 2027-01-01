@@ -15,7 +15,7 @@ source:
     - 0001-Support-custom-and-shared-OpenSSL-on-Windows.patch
 
 build:
-  number: 2
+  number: 3
   script:
     - if: win
       then:
